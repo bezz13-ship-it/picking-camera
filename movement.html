@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; media-src 'self' blob:; base-uri 'none'; connect-src 'none'; form-action 'none'">
+  <title>Перемещение</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="movement.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"
+    integrity="sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB"
+    crossorigin="anonymous"></script>
+  <script defer src="movement.js"></script>
+</head>
+<body>
+  <main>
+    <nav aria-label="Склад">
+      <a id="picking" hidden>Подбор</a>
+      <h1>Перемещение</h1>
+    </nav>
+    <div id="view" class="view" hidden>
+      <video id="camera" autoplay muted playsinline aria-label="Изображение с камеры"></video>
+      <div class="guide" aria-hidden="true"></div>
+    </div>
+    <p id="status" role="status" aria-atomic="true" hidden></p>
+    <form id="movement">
+      <div class="field">
+        <label for="from">Короб откуда</label>
+        <input id="from" name="from" maxlength="128" required placeholder="Код или номер короба">
+        <button type="button" class="scan" data-field="from" aria-label="Сканировать короб откуда">Сканировать</button>
+      </div>
+      <div class="field">
+        <label for="article">Пакетик с товаром</label>
+        <input id="article" name="article" maxlength="128" required placeholder="Код или артикул">
+        <button type="button" class="scan" data-field="article" aria-label="Сканировать пакетик">Сканировать</button>
+      </div>
+      <label class="quantity" for="quantity">Штук в пакетике
+        <input id="quantity" name="quantity" type="number" inputmode="numeric" min="1" max="1000000" step="1" required>
+      </label>
+      <div class="field">
+        <label for="to">Короб куда</label>
+        <input id="to" name="to" maxlength="128" required placeholder="Код или номер короба">
+        <button type="button" class="scan" data-field="to" aria-label="Сканировать короб куда">Сканировать</button>
+      </div>
+      <button id="review" type="submit">Проверить перемещение</button>
+    </form>
+  </main>
+</body>
+</html>
