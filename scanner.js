@@ -5,12 +5,17 @@ const camera = byId('camera');
 const view = byId('view');
 const status = byId('status');
 const activate = byId('activate');
+const soundButton = byId('enable-sound');
 const returnButton = byId('return');
 const params = new URLSearchParams(location.hash.slice(1));
 const parentOrigin = params.get('origin') || '';
 const state = params.get('state') || '';
 const picker = /^https:\/\/(?:script\.google\.com|[a-z0-9-]+-script\.googleusercontent\.com|script\.googleusercontent\.com)$/.test(parentOrigin)
   && /^[a-f0-9-]{36}$/.test(state) ? window.opener : null;
+const returnUrl = params.get('return') || '';
+const canReturn = /^https:\/\/script\.google\.com\/macros\/s\/[a-zA-Z0-9_-]+\/(?:exec|dev)$/.test(returnUrl)
+  && /^[a-f0-9-]{36}$/.test(state);
+let returnTimer;
 
 const canvas = document.createElement('canvas');
 const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -33,7 +38,7 @@ function enableAudio() {
   if (!Audio) return;
   try {
     audio ||= new Audio();
-    audio.resume().catch(() => {});
+    audio.resume().then(() => { soundButton.hidden = true; }).catch(() => {});
   } catch {}
 }
 
@@ -57,6 +62,17 @@ function sendResult() {
   }
 }
 
+function goBack() {
+  if (!canReturn) return;
+  clearInterval(sendTimer);
+  clearTimeout(returnTimer);
+  const url = new URL(returnUrl);
+  if (params.get('preview') === '1') url.searchParams.set('preview', '1');
+  url.hash = new URLSearchParams({ scan: state, code: result, card: params.get('card') || '',
+    beeped: audioSignal ? '1' : '0' }).toString();
+  location.replace(url.href);
+}
+
 function showResult(code) {
   if (finished) return;
   finished = true;
@@ -68,11 +84,14 @@ function showResult(code) {
   byId('code').hidden = false;
   status.classList.add('success');
   status.textContent = '✓ Штрихкод прочитан';
+  soundButton.hidden = true;
   audioSignal = beep();
-  returnButton.hidden = !picker;
-  if (!picker) return;
-  sendResult();
-  sendTimer = setInterval(sendResult, 350);
+  returnButton.hidden = !picker && !canReturn;
+  if (picker) {
+    sendResult();
+    sendTimer = setInterval(sendResult, 350);
+  }
+  if (canReturn) returnTimer = setTimeout(goBack, picker ? 1800 : 650);
 }
 
 function detectBarcode() {
@@ -92,7 +111,7 @@ function detectBarcode() {
     const source = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
     try {
       const code = reader.decodeWithState(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(source))).getText();
-      if (code && code.length <= 2048) {
+      if (code && code.length <= 512) {
         showResult(code);
         return;
       }
@@ -136,6 +155,7 @@ async function startCamera() {
     reader = new ZXing.MultiFormatReader();
     reader.setHints(hints);
     view.hidden = false;
+    soundButton.hidden = !audio || audio.state === 'running';
     status.textContent = 'Наведи рамку на один штрихкод.';
     detectBarcode();
   } catch (error) {
@@ -152,11 +172,13 @@ window.addEventListener('message', event => {
   if (event.source !== picker || event.origin !== parentOrigin || event.data?.type !== 'picking-barcode-received'
       || event.data.state !== state || !result) return;
   clearInterval(sendTimer);
+  clearTimeout(returnTimer);
   setTimeout(() => window.close(), 550);
 });
 
 activate.onclick = () => { enableAudio(); startCamera(); };
-returnButton.onclick = () => { sendResult(); window.close(); };
-window.addEventListener('pagehide', () => { clearInterval(sendTimer); stopCamera(); });
+soundButton.onclick = enableAudio;
+returnButton.onclick = () => { if (canReturn) goBack(); else { sendResult(); window.close(); } };
+window.addEventListener('pagehide', () => { clearInterval(sendTimer); clearTimeout(returnTimer); stopCamera(); });
 enableAudio();
 startCamera();
